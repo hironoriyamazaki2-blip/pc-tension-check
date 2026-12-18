@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>緊張力伸び照合</title>
+<style>
+  :root{
+    --ink:#1F2D42;
+    --ink-soft:#5C6B82;
+    --paper:#F7F5EF;
+    --paper-line:#E4DECB;
+    --surface:#FFFFFF;
+    --grid-blue:#C9D3DE;
+    --copper:#B5651D;
+    --teal:#25596B;
+    --danger:#A8402A;
+    --ok:#3E7A52;
+    --plum:#6B4C8A;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --ink:#ECE8DC;
+      --ink-soft:#A7AEBC;
+      --paper:#141A23;
+      --paper-line:#2B3542;
+      --surface:#1B232E;
+      --grid-blue:#33414F;
+      --copper:#D98A4B;
+      --teal:#6FB0CB;
+      --danger:#E0836A;
+      --ok:#6FBE8C;
+      --plum:#B497D6;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ink:#ECE8DC;
+    --ink-soft:#A7AEBC;
+    --paper:#141A23;
+    --paper-line:#2B3542;
+    --surface:#1B232E;
+    --grid-blue:#33414F;
+    --copper:#D98A4B;
+    --teal:#6FB0CB;
+    --danger:#E0836A;
+    --ok:#6FBE8C;
+    --plum:#B497D6;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic',sans-serif;
+    color:var(--ink);
+    padding:20px 16px 110px;
+  }
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Yu Gothic',monospace;font-variant-numeric:tabular-nums;}
+  .wrap{max-width:560px;margin:0 auto;}
+  header{
+    display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:10px;margin-bottom:18px;
+  }
+  .eyebrow{font-size:11px;letter-spacing:.12em;color:var(--ink-soft);}
+  h1{font-size:18px;font-weight:700;margin:2px 0 0;text-wrap:balance;}
+  .ncount{font-size:11px;color:var(--ink-soft);}
+
+  .screen{display:none;}
+  .screen.active{display:block;}
+
+  /* ---- 設定画面 ---- */
+  .setup-field{margin-bottom:18px;}
+  .setup-field label{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:6px;}
+  .setup-field .sub{font-size:11px;color:var(--ink-soft);font-weight:400;margin-left:4px;}
+  .setup-field input{
+    width:100%;border:1px solid var(--paper-line);border-radius:6px;
+    padding:14px 12px;font-size:19px;background:var(--surface);color:var(--ink);
+  }
+  .primary-btn{
+    width:100%;padding:15px 0;margin-top:8px;
+    border:none;border-radius:6px;background:var(--ink);color:var(--paper);
+    font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;
+    min-height:50px;
+  }
+
+  /* ---- マトリクス画面 ---- */
+  .matrix-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:8px;}
+  .ds-row{display:flex;align-items:baseline;gap:6px;}
+  .ds-row .ds-label{font-size:12px;color:var(--ink-soft);}
+  .ds-row .ds-val{font-size:20px;font-weight:700;color:var(--ink);}
+  .ds-row .ds-unit{font-size:11px;color:var(--ink-soft);}
+  .ds-row.cable .ds-val{font-size:16px;color:var(--plum);}
+  .ds-small{font-size:11px;color:var(--ink-soft);margin-top:4px;}
+  .ds-small b{color:var(--ink);font-weight:700;}
+  .link-btn{
+    border:none;background:transparent;color:var(--teal);font-size:12px;
+    cursor:pointer;font-family:inherit;text-decoration:underline;padding:6px 2px;
+  }
+  .table-wrap{border:1px solid var(--paper-line);border-radius:6px;overflow-x:auto;background:var(--surface);}
+  .row{display:grid;grid-template-columns:1fr 1fr 56px 34px;align-items:center;border-bottom:1px solid var(--paper-line);min-width:300px;}
+  .row:last-child{border-bottom:none;}
+  .row.head{background:var(--paper);font-size:11px;color:var(--ink-soft);}
+  .row.head div{padding:8px 6px;}
+  .row input[type=number]{
+    width:100%;border:none;outline:none;padding:13px 6px;
+    font-size:17px;background:transparent;color:var(--ink);
+  }
+  .row input[type=number]:nth-of-type(2){border-left:1px solid var(--paper-line);}
+  .row button{
+    border:none;background:transparent;color:var(--ink-soft);
+    cursor:pointer;font-size:18px;width:100%;height:100%;min-height:48px;
+  }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input[type=number]{-moz-appearance:textfield;}
+  .judge-cell{display:flex;align-items:center;justify-content:center;padding:4px 2px;border-left:1px solid var(--paper-line);}
+  .judge-cell .pct{font-size:11px;font-weight:700;}
+  .judge-cell .pct.ok{color:var(--ok);}
+  .judge-cell .pct.ng{color:var(--danger);}
+  .judge-cell .dash{color:var(--ink-soft);font-size:13px;}
+  .add-btn{
+    margin-top:10px;width:100%;padding:13px 0;
+    border:1px solid var(--ink);background:transparent;color:var(--ink);
+    font-size:14px;cursor:pointer;border-radius:6px;font-family:inherit;
+    min-height:48px;
+  }
+
+  /* ---- グラフ用フローティングボタン ---- */
+  .graph-fab{
+    position:fixed;left:50%;bottom:20px;transform:translateX(-50%);
+    width:calc(100% - 32px);max-width:528px;
+    background:var(--ink);color:var(--paper);border:none;border-radius:999px;
+    padding:15px 0;font-size:15px;font-weight:700;font-family:inherit;
+    cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:20;
+    display:none;
+  }
+  .graph-fab.show{display:block;}
+
+  /* ---- グラフ ポップアップ ---- */
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;
+    align-items:flex-end;justify-content:center;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-sheet{
+    background:var(--paper);width:100%;max-width:600px;max-height:92vh;overflow-y:auto;
+    border-radius:16px 16px 0 0;padding:16px 16px 28px;position:relative;
+  }
+  .modal-close{
+    position:absolute;top:10px;right:10px;width:52px;height:52px;border-radius:50%;
+    border:none;background:var(--surface);color:var(--ink);font-size:30px;line-height:1;cursor:pointer;
+    box-shadow:0 1px 3px rgba(0,0,0,.15);
+  }
+  .modal-title{font-size:14px;font-weight:700;margin:4px 60px 12px 2px;}
+  .chart-box{border:1px solid var(--grid-blue);border-radius:6px;background:var(--surface);padding:10px 10px 4px;overflow-x:auto;}
+  .legend{display:flex;gap:12px;font-size:10.5px;color:var(--ink-soft);padding:8px 4px 4px;flex-wrap:wrap;}
+  .legend span{display:inline-flex;align-items:center;gap:4px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);}
+  .line-swatch.zero{background:var(--ink-soft);height:1px;}
+  .line-swatch.zeroreg{background:var(--plum);}
+  .line-swatch{width:12px;height:2px;background:var(--copper);}
+  .line-swatch.design{background:var(--ink-soft);}
+  .summary-card{
+    margin-top:16px;padding-top:14px;border-top:1px solid var(--paper-line);
+  }
+  .summary-card .label{font-size:11px;color:var(--ink-soft);margin-bottom:8px;}
+  .summary-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;}
+  .summary-row .name{font-size:13px;color:var(--ink-soft);}
+  .summary-row .readout{display:flex;align-items:center;gap:8px;}
+  .summary-row .pctval{font-size:16px;font-weight:700;}
+  .pill{font-size:11px;padding:3px 9px;border-radius:10px;font-weight:700;}
+  .pill.ok{color:var(--ok);background:color-mix(in srgb, var(--ok) 16%, transparent);}
+  .pill.ng{color:var(--danger);background:color-mix(in srgb, var(--danger) 16%, transparent);}
+  .empty-msg{font-size:13px;color:var(--ink-soft);}
+  svg text{fill:var(--ink-soft);font-size:11px;}
+  .grid-line{stroke:var(--grid-blue);stroke-dasharray:2 3;}
+  .footer-note{margin-top:24px;font-size:11px;color:var(--ink-soft);text-align:center;}
+  button:focus-visible, input:focus-visible{outline:2px solid var(--teal);outline-offset:1px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow mono">TENSION MANAGEMENT / PC鋼より線</div>
+      <h1>緊張力－伸び 照合</h1>
+    </div>
+    <div class="ncount mono">n = <span id="nCount">0</span> 点</div>
+  </header>
+
+  <!-- ① 設定画面 -->
+  <div class="screen" id="screenSetup">
+    <div class="setup-field">
+      <label>① 設計緊張力 Pd <span class="sub">(kN)</span></label>
+      <input type="number" id="designP" placeholder="例: 300" inputmode="decimal">
+    </div>
+    <div class="setup-field">
+      <label>② 設計伸び Δl <span class="sub">(mm)</span></label>
+      <input type="number" id="designL" placeholder="例: 65" step="1" inputmode="numeric">
+    </div>
+    <div class="setup-field">
+      <label>③ PC鋼より線 本数 <span class="sub">(本)</span></label>
+      <input type="number" id="cableCount" placeholder="例: 12" inputmode="decimal">
+    </div>
+    <button class="primary-btn" id="toMatrixBtn">次へ：測定データ入力 ▶</button>
+  </div>
+
+  <!-- ② マトリクス(測定データ)画面 -->
+  <div class="screen" id="screenMatrix">
+    <div class="matrix-head">
+      <div class="design-summary">
+        <div class="ds-row"><span class="ds-label">設計緊張力 Pd</span><span class="ds-val mono" id="sumPd">-</span><span class="ds-unit">kN</span></div>
+        <div class="ds-row cable"><span class="ds-label">仮緊張力(1本)</span><span class="ds-val mono" id="sumCable">-</span><span class="ds-unit">kN/本</span></div>
+        <div class="ds-small mono">Δl <b id="sumDl">-</b>mm／<b id="sumN">-</b>本</div>
+      </div>
+      <button class="link-btn" id="editDesignBtn">設計値を編集</button>
+    </div>
+
+    <div class="table-wrap">
+      <div class="row head">
+        <div>緊張力 (kN)</div>
+        <div>伸び (mm)</div>
+        <div style="text-align:center;padding:8px 2px;">判定</div>
+        <div></div>
+      </div>
+      <div id="tableBody"></div>
+    </div>
+    <button class="add-btn" id="addBtn">＋ 行を追加</button>
+  </div>
+
+  <div class="footer-note">このファイルはオフラインで動作します。ブラウザでダブルクリックして開くだけで利用できます。</div>
+</div>
+
+<button class="graph-fab" id="openGraphBtn">📈 グラフを見る</button>
+
+<div class="modal-overlay" id="graphModal">
+  <div class="modal-sheet">
+    <button class="modal-close" id="closeGraphBtn" aria-label="閉じる">×</button>
+    <div class="modal-title">緊張力－伸び グラフ</div>
+    <div class="chart-box">
+      <svg id="chart" viewBox="0 0 620 350" style="width:100%;height:auto;"></svg>
+      <div class="legend">
+        <span><span class="dot"></span>実測データ</span>
+        <span><span class="line-swatch"></span>近似直線</span>
+        <span><span class="line-swatch zeroreg"></span>ゼロ点回帰直線</span>
+        <span><span class="line-swatch zero"></span>ゼロ基準線</span>
+        <span id="designLegend" style="display:none;"><span class="line-swatch design"></span>設計線</span>
+      </div>
+    </div>
+    <div id="resultsBody"></div>
+  </div>
+</div>
+
+<script>
+let points = [
+  {x:"0", y:"0"},
+  {x:"12", y:"58.2"},
+  {x:"25", y:"116.5"},
+  {x:"37", y:"173.9"},
+  {x:"50", y:"231.4"},
+  {x:"62", y:"288.0"},
+];
+
+const tableBody = document.getElementById('tableBody');
+const addBtn = document.getElementById('addBtn');
+const nCount = document.getElementById('nCount');
+const designP = document.getElementById('designP');
+const designL = document.getElementById('designL');
+const cableCount = document.getElementById('cableCount');
+const designLegend = document.getElementById('designLegend');
+const resultsBody = document.getElementById('resultsBody');
+const svg = document.getElementById('chart');
+const screenSetup = document.getElementById('screenSetup');
+const screenMatrix = document.getElementById('screenMatrix');
+const toMatrixBtn = document.getElementById('toMatrixBtn');
+const editDesignBtn = document.getElementById('editDesignBtn');
+const openGraphBtn = document.getElementById('openGraphBtn');
+const closeGraphBtn = document.getElementById('closeGraphBtn');
+const graphModal = document.getElementById('graphModal');
+const sumPd = document.getElementById('sumPd');
+const sumCable = document.getElementById('sumCable');
+const sumDl = document.getElementById('sumDl');
+const sumN = document.getElementById('sumN');
+
+function showScreen(name){
+  screenSetup.classList.toggle('active', name === 'setup');
+  screenMatrix.classList.toggle('active', name === 'matrix');
+  openGraphBtn.classList.toggle('show', name === 'matrix');
+}
+
+toMatrixBtn.addEventListener('click', ()=>{ showScreen('matrix'); update(); });
+editDesignBtn.addEventListener('click', ()=> showScreen('setup'));
+openGraphBtn.addEventListener('click', ()=>{ graphModal.classList.add('show'); update(); });
+closeGraphBtn.addEventListener('click', ()=> graphModal.classList.remove('show'));
+graphModal.addEventListener('click', (e)=>{ if(e.target === graphModal) graphModal.classList.remove('show'); });
+
+const STORAGE_KEY = 'tension_elongation_app_v2';
+
+function saveToLocalStorage(){
+  try{
+    const state = {
+      points,
+      designP: designP.value,
+      designL: designL.value,
+      cableCount: cableCount.value,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    // 自動保存に失敗しても画面上の操作は継続できるようにする
+  }
+}
+
+function applyState(state){
+  if(Array.isArray(state.points) && state.points.length > 0){
+    points = state.points;
+  }
+  if(state.designP !== undefined) designP.value = state.designP;
+  if(state.designL !== undefined) designL.value = state.designL;
+  if(state.cableCount !== undefined) cableCount.value = state.cableCount;
+}
+
+function loadFromLocalStorage(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const state = JSON.parse(raw);
+    if(Array.isArray(state.points) && state.points.length > 0){
+      applyState(state);
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+function round(n, d=3){
+  if(!isFinite(n)) return "-";
+  const f = Math.pow(10,d);
+  return Math.round(n*f)/f;
+}
+
+function linearRegression(pts){
+  const p = pts.map(pt=>({x:parseFloat(pt.x), y:parseFloat(pt.y)}))
+               .filter(pt=>!isNaN(pt.x) && !isNaN(pt.y));
+  if(p.length < 2) return null;
+  const n = p.length;
+  const sumX = p.reduce((s,q)=>s+q.x,0);
+  const sumY = p.reduce((s,q)=>s+q.y,0);
+  const sumXY = p.reduce((s,q)=>s+q.x*q.y,0);
+  const sumXX = p.reduce((s,q)=>s+q.x*q.x,0);
+  const denom = n*sumXX - sumX*sumX;
+  if(denom === 0) return null;
+  const a = (n*sumXY - sumX*sumY)/denom;
+  const b = (sumY - a*sumX)/n;
+  const meanY = sumY/n;
+  const ssTot = p.reduce((s,q)=>s+(q.y-meanY)**2,0);
+  const ssRes = p.reduce((s,q)=>s+(q.y-(a*q.x+b))**2,0);
+  const r2 = ssTot === 0 ? 1 : 1 - ssRes/ssTot;
+  const xs = p.map(q=>q.x);
+  return {a,b,r2,n,minX:Math.min(...xs),maxX:Math.max(...xs),pts:p};
+}
+
+// ゼロ点回帰: 近似直線(reg)と同じ傾きaのまま、切片だけ0になるよう平行移動した直線 y = a・x
+function zeroRegression(reg){
+  if(!reg) return null;
+  return {a: reg.a};
+}
+
+function getDesignValues(){
+  const Pd = parseFloat(designP.value);
+  const Dl = parseFloat(designL.value);
+  if(isNaN(Pd) || isNaN(Dl) || Pd<=0 || Dl<=0) return null;
+  return {Pd, Dl};
+}
+
+// 設計緊張力Pdに達した時点の伸びが、設計伸びΔlに対して±5%以内かどうか
+function elongationJudge(x, y, design){
+  if(!design) return null;
+  if(y < design.Pd) return null; // 設計緊張力に達するまでは判定対象外
+  const diff = (x - design.Dl)/design.Dl*100;
+  return {diff, ok: diff>=-5 && diff<=5};
+}
+
+function judgeCellHtml(x, y, design){
+  if(isNaN(x) || isNaN(y)) return `<span class="dash">—</span>`;
+  const judge = elongationJudge(x, y, design);
+  if(judge){
+    return `<span class="pct ${judge.ok?'ok':'ng'}">${judge.diff>=0?'+':''}${round(judge.diff,1)}%</span>`;
+  }
+  // 設計緊張力に未到達、または設計値未入力の場合は、伸びが記録されていればOK扱い
+  return `<span class="pct ok">OK</span>`;
+}
+
+function renderTable(){
+  tableBody.innerHTML = "";
+  const design = getDesignValues();
+  points.forEach((pt, i)=>{
+    const x = parseFloat(pt.x), y = parseFloat(pt.y);
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <input type="number" class="mono" value="${pt.y}" placeholder="0.0" data-i="${i}" data-f="y" inputmode="decimal">
+      <input type="number" class="mono" step="1" value="${pt.x}" placeholder="0" data-i="${i}" data-f="x" inputmode="numeric">
+      <div class="judge-cell">${judgeCellHtml(x, y, design)}</div>
+      <button data-i="${i}" aria-label="この行を削除">×</button>
+    `;
+    tableBody.appendChild(row);
+  });
+  tableBody.querySelectorAll('input').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const i = +e.target.dataset.i;
+      const f = e.target.dataset.f;
+      points[i][f] = e.target.value;
+      update();
+      updateJudgeCells();
+    });
+  });
+  tableBody.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      const i = +e.target.dataset.i;
+      points.splice(i,1);
+      renderTable();
+      update();
+    });
+  });
+}
+
+// 入力欄を再生成せず、判定セルだけをその場で更新する(再生成するとキー入力中にフォーカスが飛び、文字が乱れるため)
+function updateJudgeCells(){
+  const design = getDesignValues();
+  tableBody.querySelectorAll('.row').forEach((row, i)=>{
+    const pt = points[i];
+    if(!pt) return;
+    const cell = row.querySelector('.judge-cell');
+    if(cell) cell.innerHTML = judgeCellHtml(parseFloat(pt.x), parseFloat(pt.y), design);
+  });
+}
+
+addBtn.addEventListener('click', ()=>{
+  points.push({x:"", y:""});
+  renderTable();
+  update();
+});
+
+// マウスホイールでの意図しない数値変化を防ぐ(フォーカス中のみスクロールを無効化)
+document.addEventListener('wheel', e=>{
+  if(e.target.tagName === 'INPUT' && e.target.type === 'number' && document.activeElement === e.target){
+    e.target.blur();
+  }
+}, {passive:true});
+
+designP.addEventListener('input', ()=>{ updateJudgeCells(); update(); });
+designL.addEventListener('input', ()=>{ updateJudgeCells(); update(); });
+cableCount.addEventListener('input', update);
+
+const PAD = {l:52, r:20, t:48, b:36};
+const W = 620, H = 350;
+
+function drawChart(reg, chartData, design, zeroReg, perCable){
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+
+  if(!reg || chartData.length === 0){
+    const t = document.createElementNS(ns,'text');
+    t.setAttribute('x', W/2);
+    t.setAttribute('y', H/2);
+    t.setAttribute('text-anchor','middle');
+    t.textContent = "2点以上のデータを入力してください";
+    svg.appendChild(t);
+    return;
+  }
+
+  const allX = chartData.map(p=>p.x).concat(design ? [design.Dl] : []);
+  const allY = chartData.map(p=>p.y).concat(design ? [design.Pd] : []);
+  let minX = Math.min(...allX), maxX = Math.max(...allX);
+  let minY = Math.min(...allY, 0), maxY = Math.max(...allY);
+  const padX = (maxX-minX)*0.1 || 1;
+  const padY = (maxY-minY)*0.1 || 1;
+  minX = Math.min(0, minX-padX); maxX = maxX+padX;
+  minY = minY-padY; maxY = maxY+padY;
+
+  const sx = x => PAD.l + (x-minX)/(maxX-minX) * (W-PAD.l-PAD.r);
+  const sy = y => H-PAD.b - (y-minY)/(maxY-minY) * (H-PAD.t-PAD.b);
+
+  // 近似直線・仮緊張力をグラフ上部に埋め込み表示
+  const eqLine = document.createElementNS(ns,'text');
+  eqLine.setAttribute('x', PAD.l);
+  eqLine.setAttribute('y', 16);
+  eqLine.setAttribute('font-weight','700');
+  eqLine.setAttribute('font-size','12');
+  eqLine.setAttribute('fill','var(--copper)');
+  eqLine.textContent = `近似直線: y = ${round(reg.a,4)}x ${reg.b>=0?'+':'-'} ${round(Math.abs(reg.b),4)}`;
+  svg.appendChild(eqLine);
+
+  const cableLine = document.createElementNS(ns,'text');
+  cableLine.setAttribute('x', PAD.l);
+  cableLine.setAttribute('y', 34);
+  cableLine.setAttribute('font-weight','700');
+  cableLine.setAttribute('font-size','12');
+  cableLine.setAttribute('fill','var(--ink)');
+  cableLine.textContent = (perCable !== null)
+    ? `仮緊張力(1本): ${round(perCable,3)} kN/本`
+    : `仮緊張力: 本数を入力してください`;
+  svg.appendChild(cableLine);
+
+  // gridlines
+  const gGroup = document.createElementNS(ns,'g');
+  const nTicksX = 6, nTicksY = 5;
+  for(let i=0;i<=nTicksX;i++){
+    const xv = minX + (maxX-minX)*i/nTicksX;
+    const gx = sx(xv);
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1',gx); line.setAttribute('x2',gx);
+    line.setAttribute('y1',PAD.t); line.setAttribute('y2',H-PAD.b);
+    line.setAttribute('class','grid-line');
+    gGroup.appendChild(line);
+    const t = document.createElementNS(ns,'text');
+    t.setAttribute('x',gx); t.setAttribute('y',H-PAD.b+16);
+    t.setAttribute('text-anchor','middle');
+    t.textContent = round(xv,1);
+    gGroup.appendChild(t);
+  }
+  for(let i=0;i<=nTicksY;i++){
+    const yv = minY + (maxY-minY)*i/nTicksY;
+    const gy = sy(yv);
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1',PAD.l); line.setAttribute('x2',W-PAD.r);
+    line.setAttribute('y1',gy); line.setAttribute('y2',gy);
+    line.setAttribute('class','grid-line');
+    gGroup.appendChild(line);
+    const t = document.createElementNS(ns,'text');
+    t.setAttribute('x',PAD.l-8); t.setAttribute('y',gy+4);
+    t.setAttribute('text-anchor','end');
+    t.textContent = round(yv,1);
+    gGroup.appendChild(t);
+  }
+  svg.appendChild(gGroup);
+
+  // ゼロ基準線(伸び0mm・緊張力0kNの位置を明示。実測は仮緊張後から始まるため原点は通らないことが多い)
+  if(minX <= 0 && maxX >= 0){
+    const zx = sx(0);
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1', zx); line.setAttribute('x2', zx);
+    line.setAttribute('y1', PAD.t); line.setAttribute('y2', H-PAD.b);
+    line.setAttribute('stroke', 'var(--ink-soft)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+  }
+  if(minY <= 0 && maxY >= 0){
+    const zy = sy(0);
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1', PAD.l); line.setAttribute('x2', W-PAD.r);
+    line.setAttribute('y1', zy); line.setAttribute('y2', zy);
+    line.setAttribute('stroke', 'var(--ink-soft)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+  }
+
+  // axis labels
+  const xLabel = document.createElementNS(ns,'text');
+  xLabel.setAttribute('x', (PAD.l+W-PAD.r)/2);
+  xLabel.setAttribute('y', H-4);
+  xLabel.setAttribute('text-anchor','middle');
+  xLabel.textContent = "伸び (mm)";
+  svg.appendChild(xLabel);
+
+  const yLabel = document.createElementNS(ns,'text');
+  yLabel.setAttribute('x', 14);
+  yLabel.setAttribute('y', (PAD.t+H-PAD.b)/2);
+  yLabel.setAttribute('text-anchor','middle');
+  yLabel.setAttribute('transform', `rotate(-90 14 ${(PAD.t+H-PAD.b)/2})`);
+  yLabel.textContent = "緊張力 (kN)";
+  svg.appendChild(yLabel);
+
+  // design line (origin -> design point)
+  if(design){
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1', sx(0)); line.setAttribute('y1', sy(0));
+    line.setAttribute('x2', sx(design.Dl)); line.setAttribute('y2', sy(design.Pd));
+    line.setAttribute('stroke', 'var(--ink-soft)');
+    line.setAttribute('stroke-width','1.5');
+    line.setAttribute('stroke-dasharray','5 4');
+    svg.appendChild(line);
+
+    const dot = document.createElementNS(ns,'circle');
+    dot.setAttribute('cx', sx(design.Dl));
+    dot.setAttribute('cy', sy(design.Pd));
+    dot.setAttribute('r', 4);
+    dot.setAttribute('fill', 'none');
+    dot.setAttribute('stroke', 'var(--ink-soft)');
+    dot.setAttribute('stroke-width','1.5');
+    svg.appendChild(dot);
+  }
+
+  // ゼロ点回帰直線(近似直線と同じ傾き、切片0)
+  if(zeroReg){
+    const zl = document.createElementNS(ns,'line');
+    zl.setAttribute('x1', sx(minX)); zl.setAttribute('y1', sy(zeroReg.a*minX));
+    zl.setAttribute('x2', sx(maxX)); zl.setAttribute('y2', sy(zeroReg.a*maxX));
+    zl.setAttribute('stroke', 'var(--plum)');
+    zl.setAttribute('stroke-width','2');
+    svg.appendChild(zl);
+  }
+
+  // regression line
+  const rl = document.createElementNS(ns,'line');
+  rl.setAttribute('x1', sx(minX)); rl.setAttribute('y1', sy(reg.a*minX+reg.b));
+  rl.setAttribute('x2', sx(maxX)); rl.setAttribute('y2', sy(reg.a*maxX+reg.b));
+  rl.setAttribute('stroke', 'var(--copper)');
+  rl.setAttribute('stroke-width','2');
+  svg.appendChild(rl);
+
+  // scatter points
+  chartData.forEach(p=>{
+    const c = document.createElementNS(ns,'circle');
+    c.setAttribute('cx', sx(p.x));
+    c.setAttribute('cy', sy(p.y));
+    c.setAttribute('r', 4);
+    c.setAttribute('fill', 'var(--teal)');
+    svg.appendChild(c);
+  });
+}
+
+function update(){
+  const reg = linearRegression(points);
+  const zeroReg = zeroRegression(reg);
+  const chartData = points
+    .map(p=>({x:parseFloat(p.x), y:parseFloat(p.y)}))
+    .filter(p=>!isNaN(p.x) && !isNaN(p.y));
+  const design = getDesignValues();
+
+  nCount.textContent = reg ? reg.n : 0;
+  designLegend.style.display = design ? '' : 'none';
+
+  sumPd.textContent = design ? round(design.Pd,1) : (designP.value || '-');
+  sumDl.textContent = design ? round(design.Dl,0) : (designL.value || '-');
+  sumN.textContent = cableCount.value || '-';
+
+  const nCables = parseFloat(cableCount.value);
+  const perCable = (reg && !isNaN(nCables) && nCables > 0) ? reg.b / nCables : null;
+  sumCable.textContent = perCable !== null ? round(perCable,3) : '-';
+
+  drawChart(reg, chartData, design, zeroReg, perCable);
+
+  if(!reg){
+    resultsBody.innerHTML = `<div class="empty-msg">2点以上のデータを入力してください。</div>`;
+    saveToLocalStorage();
+    return;
+  }
+
+  let html = "";
+  if(design && chartData.length > 0){
+    const rangeRow = (name, diff, lo, hi) => {
+      const ok = diff>=lo && diff<=hi;
+      return `<div class="summary-row">
+        <span class="name">${name}</span>
+        <span class="readout">
+          <span class="pctval mono" style="color:${ok?'var(--ok)':'var(--danger)'}">${diff>=0?'+':''}${round(diff,1)}%</span>
+          <span class="pill ${ok?'ok':'ng'}">${ok?'範囲内':'範囲外'}</span>
+        </span>
+      </div>`;
+    };
+
+    // 現在までの到達点(緊張力が最も大きい実測点)。緊張力は実測値、伸びは設計緊張力を傾きaに代入した計算値で照合する
+    const current = chartData.reduce((m,p)=> p.y > m.y ? p : m, chartData[0]);
+    const tDiffNow = (current.y - design.Pd)/design.Pd*100;
+    html += `<div class="summary-card">
+      <div class="label">現在の到達点（実測: 伸び ${round(current.x,0)}mm / 緊張力 ${round(current.y,1)}kN）</div>
+      ${rangeRow('緊張力（設計比）', tDiffNow, 0, 5)}`;
+    if(zeroReg && zeroReg.a !== 0){
+      const xCalc = design.Pd/zeroReg.a;
+      const eDiffCalc = (xCalc - design.Dl)/design.Dl*100;
+      html += rangeRow('伸び（設計比・計算値）', eDiffCalc, -5, 5);
+    }
+    html += `</div>`;
+  }
+
+  resultsBody.innerHTML = html;
+  saveToLocalStorage();
+}
+
+loadFromLocalStorage();
+renderTable();
+update();
+showScreen(getDesignValues() ? 'matrix' : 'setup');
+</script>
+</body>
+</html>
