@@ -372,18 +372,19 @@ function getDesignValues(){
   return {Pd, Dl};
 }
 
-// ゼロ点回帰直線(実測の傾きのまま原点を通る直線)に対する、その行の伸びのズレ(%)
-function elongationJudge(x, y, zeroReg){
-  if(!zeroReg || zeroReg.a === 0) return null;
-  const xCalc = y / zeroReg.a;
-  if(xCalc === 0) return null;
-  const diff = (x - xCalc)/xCalc*100;
+// その時点までのデータで引いた近似直線に設計緊張力Pdを代入し、得られる伸びが設計伸びΔlの範囲内かどうか
+// (経時変化: 行を追加するたびに、その時点までの近似直線で「このまま進んだら設計値に収まるか」を判定する)
+function elongationJudge(regAtPoint, design){
+  if(!regAtPoint || !design) return null;
+  if(regAtPoint.a === 0) return null;
+  const xCalc = (design.Pd - regAtPoint.b) / regAtPoint.a;
+  const diff = (xCalc - design.Dl)/design.Dl*100;
   return {diff, ok: diff>=-5 && diff<=5};
 }
 
-function judgeCellHtml(x, y, zeroReg){
+function judgeCellHtml(x, y, regAtPoint, design){
   if(isNaN(x) || isNaN(y)) return `<span class="dash">—</span>`;
-  const judge = elongationJudge(x, y, zeroReg);
+  const judge = elongationJudge(regAtPoint, design);
   if(judge){
     return `<span class="pct ${judge.ok?'ok':'ng'}">${judge.diff>=0?'+':''}${round(judge.diff,1)}%</span>`;
   }
@@ -392,15 +393,16 @@ function judgeCellHtml(x, y, zeroReg){
 
 function renderTable(){
   tableBody.innerHTML = "";
-  const zeroReg = zeroRegression(linearRegression(points));
+  const design = getDesignValues();
   points.forEach((pt, i)=>{
     const x = parseFloat(pt.x), y = parseFloat(pt.y);
+    const regAtPoint = linearRegression(points.slice(0, i+1));
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `
       <input type="number" class="mono" value="${pt.y}" placeholder="0.0" data-i="${i}" data-f="y" inputmode="decimal">
       <input type="number" class="mono" step="1" value="${pt.x}" placeholder="0" data-i="${i}" data-f="x" inputmode="numeric">
-      <div class="judge-cell">${judgeCellHtml(x, y, zeroReg)}</div>
+      <div class="judge-cell">${judgeCellHtml(x, y, regAtPoint, design)}</div>
       <button data-i="${i}" aria-label="この行を削除">×</button>
     `;
     tableBody.appendChild(row);
@@ -426,12 +428,13 @@ function renderTable(){
 
 // 入力欄を再生成せず、判定セルだけをその場で更新する(再生成するとキー入力中にフォーカスが飛び、文字が乱れるため)
 function updateJudgeCells(){
-  const zeroReg = zeroRegression(linearRegression(points));
+  const design = getDesignValues();
   tableBody.querySelectorAll('.row').forEach((row, i)=>{
     const pt = points[i];
     if(!pt) return;
+    const regAtPoint = linearRegression(points.slice(0, i+1));
     const cell = row.querySelector('.judge-cell');
-    if(cell) cell.innerHTML = judgeCellHtml(parseFloat(pt.x), parseFloat(pt.y), zeroReg);
+    if(cell) cell.innerHTML = judgeCellHtml(parseFloat(pt.x), parseFloat(pt.y), regAtPoint, design);
   });
 }
 
@@ -666,8 +669,8 @@ function update(){
     html += `<div class="summary-card">
       <div class="label">現在の到達点（実測: 伸び ${round(current.x,0)}mm / 緊張力 ${round(current.y,1)}kN）</div>
       ${rangeRow('緊張力（設計比）', tDiffNow, 0, 5)}`;
-    if(zeroReg && zeroReg.a !== 0){
-      const xCalc = design.Pd/zeroReg.a;
+    if(reg.a !== 0){
+      const xCalc = (design.Pd - reg.b)/reg.a;
       const eDiffCalc = (xCalc - design.Dl)/design.Dl*100;
       html += rangeRow('伸び（設計比・計算値）', eDiffCalc, -5, 5);
     }
