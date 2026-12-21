@@ -92,10 +92,17 @@
   .ds-row.cable .ds-val{font-size:16px;color:var(--plum);}
   .ds-small{font-size:11px;color:var(--ink-soft);margin-top:4px;}
   .ds-small b{color:var(--ink);font-weight:700;}
+  .head-actions{display:flex;flex-direction:column;align-items:flex-end;gap:2px;}
   .link-btn{
     border:none;background:transparent;color:var(--teal);font-size:12px;
     cursor:pointer;font-family:inherit;text-decoration:underline;padding:6px 2px;
   }
+  .reset-btn{
+    border:none;background:transparent;color:var(--ink-soft);font-size:12px;
+    cursor:pointer;font-family:inherit;text-decoration:underline;padding:6px 2px;
+    text-align:right;
+  }
+  .reset-btn.confirm{color:var(--danger);font-weight:700;}
   .table-wrap{border:1px solid var(--paper-line);border-radius:6px;overflow-x:auto;background:var(--surface);}
   .row{display:grid;grid-template-columns:1fr 1fr 56px 34px;align-items:center;border-bottom:1px solid var(--paper-line);min-width:300px;}
   .row:last-child{border-bottom:none;}
@@ -213,7 +220,10 @@
         <div class="ds-row cable"><span class="ds-label">仮緊張力(1本)</span><span class="ds-val mono" id="sumCable">-</span><span class="ds-unit">kN/本</span></div>
         <div class="ds-small mono">Δl <b id="sumDl">-</b>mm／<b id="sumN">-</b>本</div>
       </div>
-      <button class="link-btn" id="editDesignBtn">設計値を編集</button>
+      <div class="head-actions">
+        <button class="link-btn" id="editDesignBtn">設計値を編集</button>
+        <button class="reset-btn" id="resetBtn">全リセット</button>
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -274,6 +284,7 @@ const screenSetup = document.getElementById('screenSetup');
 const screenMatrix = document.getElementById('screenMatrix');
 const toMatrixBtn = document.getElementById('toMatrixBtn');
 const editDesignBtn = document.getElementById('editDesignBtn');
+const resetBtn = document.getElementById('resetBtn');
 const openGraphBtn = document.getElementById('openGraphBtn');
 const closeGraphBtn = document.getElementById('closeGraphBtn');
 const graphModal = document.getElementById('graphModal');
@@ -290,6 +301,32 @@ function showScreen(name){
 
 toMatrixBtn.addEventListener('click', ()=>{ showScreen('matrix'); update(); });
 editDesignBtn.addEventListener('click', ()=> showScreen('setup'));
+
+let resetConfirmTimer = null;
+resetBtn.addEventListener('click', ()=>{
+  if(resetBtn.classList.contains('confirm')){
+    points = [
+      {x:"", y:"500"},
+      {x:"", y:"1000"},
+      {x:"", y:"1500"},
+      {x:"", y:"2000"},
+      {x:"", y:"2500"},
+    ];
+    renderTable();
+    update();
+    resetBtn.textContent = '全リセット';
+    resetBtn.classList.remove('confirm');
+    clearTimeout(resetConfirmTimer);
+  }else{
+    resetBtn.textContent = '本当にリセットしますか？';
+    resetBtn.classList.add('confirm');
+    clearTimeout(resetConfirmTimer);
+    resetConfirmTimer = setTimeout(()=>{
+      resetBtn.textContent = '全リセット';
+      resetBtn.classList.remove('confirm');
+    }, 4000);
+  }
+});
 openGraphBtn.addEventListener('click', ()=>{ graphModal.classList.add('show'); update(); });
 closeGraphBtn.addEventListener('click', ()=> graphModal.classList.remove('show'));
 graphModal.addEventListener('click', (e)=>{ if(e.target === graphModal) graphModal.classList.remove('show'); });
