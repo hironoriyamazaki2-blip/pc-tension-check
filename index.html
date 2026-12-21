@@ -372,27 +372,27 @@ function getDesignValues(){
   return {Pd, Dl};
 }
 
-// 設計緊張力Pdに達した時点の伸びが、設計伸びΔlに対して±5%以内かどうか
-function elongationJudge(x, y, design){
-  if(!design) return null;
-  if(y < design.Pd) return null; // 設計緊張力に達するまでは判定対象外
-  const diff = (x - design.Dl)/design.Dl*100;
+// ゼロ点回帰直線(実測の傾きのまま原点を通る直線)に対する、その行の伸びのズレ(%)
+function elongationJudge(x, y, zeroReg){
+  if(!zeroReg || zeroReg.a === 0) return null;
+  const xCalc = y / zeroReg.a;
+  if(xCalc === 0) return null;
+  const diff = (x - xCalc)/xCalc*100;
   return {diff, ok: diff>=-5 && diff<=5};
 }
 
-function judgeCellHtml(x, y, design){
+function judgeCellHtml(x, y, zeroReg){
   if(isNaN(x) || isNaN(y)) return `<span class="dash">—</span>`;
-  const judge = elongationJudge(x, y, design);
+  const judge = elongationJudge(x, y, zeroReg);
   if(judge){
     return `<span class="pct ${judge.ok?'ok':'ng'}">${judge.diff>=0?'+':''}${round(judge.diff,1)}%</span>`;
   }
-  // 設計緊張力に未到達、または設計値未入力の場合は、伸びが記録されていればOK扱い
-  return `<span class="pct ok">OK</span>`;
+  return `<span class="dash">—</span>`;
 }
 
 function renderTable(){
   tableBody.innerHTML = "";
-  const design = getDesignValues();
+  const zeroReg = zeroRegression(linearRegression(points));
   points.forEach((pt, i)=>{
     const x = parseFloat(pt.x), y = parseFloat(pt.y);
     const row = document.createElement('div');
@@ -400,7 +400,7 @@ function renderTable(){
     row.innerHTML = `
       <input type="number" class="mono" value="${pt.y}" placeholder="0.0" data-i="${i}" data-f="y" inputmode="decimal">
       <input type="number" class="mono" step="1" value="${pt.x}" placeholder="0" data-i="${i}" data-f="x" inputmode="numeric">
-      <div class="judge-cell">${judgeCellHtml(x, y, design)}</div>
+      <div class="judge-cell">${judgeCellHtml(x, y, zeroReg)}</div>
       <button data-i="${i}" aria-label="この行を削除">×</button>
     `;
     tableBody.appendChild(row);
@@ -426,12 +426,12 @@ function renderTable(){
 
 // 入力欄を再生成せず、判定セルだけをその場で更新する(再生成するとキー入力中にフォーカスが飛び、文字が乱れるため)
 function updateJudgeCells(){
-  const design = getDesignValues();
+  const zeroReg = zeroRegression(linearRegression(points));
   tableBody.querySelectorAll('.row').forEach((row, i)=>{
     const pt = points[i];
     if(!pt) return;
     const cell = row.querySelector('.judge-cell');
-    if(cell) cell.innerHTML = judgeCellHtml(parseFloat(pt.x), parseFloat(pt.y), design);
+    if(cell) cell.innerHTML = judgeCellHtml(parseFloat(pt.x), parseFloat(pt.y), zeroReg);
   });
 }
 
