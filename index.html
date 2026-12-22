@@ -409,12 +409,13 @@ function getDesignValues(){
   return {Pd, Dl};
 }
 
-// その時点までのデータで引いた近似直線に設計緊張力Pdを代入し、得られる伸びが設計伸びΔlの範囲内かどうか
-// (経時変化: 行を追加するたびに、その時点までの近似直線で「このまま進んだら設計値に収まるか」を判定する)
+// その時点までのデータで引いた近似直線の傾きa(切片bは無視しy=a・Xとみなす)に設計緊張力Pdを代入し、
+// 得られる伸びが設計伸びΔlの範囲内かどうか
+// (経時変化: 行を追加するたびに、その時点までの近似直線の傾きで「このまま進んだら設計値に収まるか」を判定する)
 function elongationJudge(regAtPoint, design){
   if(!regAtPoint || !design) return null;
   if(regAtPoint.a === 0) return null;
-  const xCalc = (design.Pd - regAtPoint.b) / regAtPoint.a;
+  const xCalc = design.Pd / regAtPoint.a;
   const diff = (xCalc - design.Dl)/design.Dl*100;
   return {diff, ok: diff>=-5 && diff<=5};
 }
@@ -707,7 +708,7 @@ function update(){
       <div class="label">現在の到達点（実測: 伸び ${round(current.x,0)}mm / 緊張力 ${round(current.y,1)}kN）</div>
       ${rangeRow('緊張力（設計比）', tDiffNow, 0, 5)}`;
     if(reg.a !== 0){
-      const xCalc = (design.Pd - reg.b)/reg.a;
+      const xCalc = design.Pd/reg.a;
       const eDiffCalc = (xCalc - design.Dl)/design.Dl*100;
       html += rangeRow('伸び（設計比・計算値）', eDiffCalc, -5, 5);
     }
